@@ -1,0 +1,186 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\title{Does Conformal Coverage Survive the Curation Pipeline?\\A Multiverse Audit Under Scaffold Shift}
+\author{Harshadaadhav\\Independent Research}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Split conformal prediction provides distribution-free coverage guarantees under an exchangeability assumption that molecular property prediction benchmarks violate through scaffold-based splits. We present a full-factorial audit of data-curation pipelines across eight variants---all combinations of salt stripping, standardization, and deduplication---on two standard MoleculeNet datasets: ESOL (regression, $n=1128$) and BBBP (classification, $n=2050$). Under scaffold shift with nominal coverage $0.90$, ESOL empirical coverage ranges from $0.772$ to $0.790$ (interval width $3.76$--$3.87$), a 12--13 percentage-point shortfall across every pipeline. On BBBP, marginal coverage appears healthier ($0.869$--$0.892$) but is carried entirely by the majority (76\%) positive class: positive-class coverage is $0.978$--$0.983$ while negative-class coverage is $0.327$--$0.461$. Standardization alone improves minority-class coverage by up to 13 points, and adding deduplication after standardization reverses most of that gain. Code, results, and a command-line audit tool are released.
+\end{abstract}
+
+\section{Introduction}
+
+Conformal prediction~\cite{vovk2005algorithmic} turns any point predictor into a prediction set with finite-sample, distribution-free coverage guarantees. The guarantee holds when calibration and test examples are exchangeable. Molecular property prediction benchmarks routinely break exchangeability by splitting on Bemis--Murcko scaffolds~\cite{bemis1996properties}, so that the test set contains chemical series never seen in training. Recent audits have shown that split conformal intervals can severely under-cover under such shifts.
+
+A second, less studied axis of variation is the data-curation pipeline. Before any split is drawn, practitioners routinely strip salts, standardize tautomers and charges, and deduplicate molecules. These steps are treated as preprocessing, but they change which molecules enter training, calibration, and test. If two reasonable pipelines produce different coverage, then published coverage numbers are not comparable across papers even when the dataset is the same.
+
+This paper asks two questions:
+\begin{enumerate}
+\item Does conformal coverage survive the curation pipeline under scaffold shift?
+\item Does the marginal coverage number hide class-conditional failures?
+\end{enumerate}
+
+\section{Related Work}
+
+\paragraph{Conformal prediction.} Split conformal prediction~\cite{papadopoulos2002inductive,angelopoulos2023gentle} uses a held-out calibration set to compute a nonconformity threshold. Under exchangeability, the resulting sets have marginal coverage at least $1-\alpha$. When exchangeability fails, coverage can be arbitrarily low.
+
+\paragraph{Scaffold shift.} Bemis--Murcko scaffolds~\cite{bemis1996properties} are the standard way to create a hard split in molecular property prediction. MoleculeNet~\cite{wu2018moleculenet} reports scaffold-split benchmarks. Under this split, calibration and test distributions differ, and the conformal guarantee is void.
+
+\paragraph{Curation as a treatment variable.} Data curation steps---salt stripping, standardization, deduplication---are documented in cheminformatics toolkits such as RDKit. Their effect on model ranking has been studied, but their effect on conformal coverage has not, to our knowledge, been systematically measured.
+
+\section{Methods}
+
+\subsection{Curation multiverse}
+
+We define three curation operations: $s$ (salt stripping via RDKit's \texttt{SaltRemover}), $t$ (standardization via RDKit's \texttt{Normalizer}), and $d$ (deduplication on the canonical SMILES string, majority-vote aggregation for classification and mean aggregation for regression). All $2^3 = 8$ combinations form the multiverse.
+
+\subsection{Scaffold split}
+
+For each variant we compute the Bemis--Murcko scaffold of every SMILES, group by scaffold, and greedily place the largest groups into training until 80\% of the data is used. The remainder forms the test set. This guarantees zero scaffold overlap; we verify this numerically for every variant.
+
+\subsection{Split conformal prediction}
+
+Regression uses interval-valued prediction: $\hat{q}$ is the $\lceil (n+1)(1-\alpha) \rceil / n$ empirical quantile of calibration absolute residuals, and prediction intervals are $\hat{y} \pm \hat{q}$. Classification uses the LAC score~\cite{sadinle2019least}: $1-\hat{p}_y$ for the true label $y$, and the prediction set includes every class whose score is below $\hat{q}$.
+
+Within each variant we randomly hold out 20\% of the training set as calibration, fit a Random Forest on the remaining 80\%, and evaluate on the scaffold-shifted test set. We repeat across 20 seeds and report mean $\pm$ standard deviation.
+
+\subsection{Metrics}
+
+Regression: empirical coverage and interval width. Classification: marginal coverage, class-conditional coverage, and average prediction-set size. Nominal coverage is $0.90$ throughout.
+
+\section{Results}
+
+\subsection{ESOL: scaffold shift dominates}
+
+Table~\ref{tab:esol} and Figure~\ref{fig:esol} report the ESOL results. Every variant lands between $0.772$ and $0.790$ coverage, against a nominal $0.90$---a 12--13 point shortfall. The spread across the eight curation variants is $1.8$ points, an order of magnitude smaller than the shortfall. Variants with standardization widen intervals from $\sim 3.79$ to $\sim 3.86$ and lift coverage from $0.772$ to $0.789$---a modest gain paid for in width.
+
+\begin{table}[h]
+\centering
+\caption{ESOL regression (log solubility, $n=1128$, 20 seeds, nominal $0.90$).}
+\label{tab:esol}
+\begin{tabular}{lrrrr}
+\toprule
+Variant & $n$ & $n_{\text{test}}$ & Coverage & Width \\
+\midrule
+raw             & 1128 & 226 & $0.772 \pm 0.038$ & $3.79 \pm 0.37$ \\
+strip           & 1128 & 226 & $0.784 \pm 0.025$ & $3.76 \pm 0.31$ \\
+std             & 1128 & 226 & $0.785 \pm 0.026$ & $3.77 \pm 0.31$ \\
+strip+std       & 1128 & 226 & $0.785 \pm 0.026$ & $3.77 \pm 0.31$ \\
+dedup           & 1128 & 226 & $0.772 \pm 0.038$ & $3.79 \pm 0.37$ \\
+std+dedup       & 1117 & 223 & $0.789 \pm 0.028$ & $3.86 \pm 0.35$ \\
+strip+dedup     & 1117 & 223 & $0.790 \pm 0.029$ & $3.87 \pm 0.33$ \\
+strip+std+dedup & 1117 & 223 & $0.789 \pm 0.028$ & $3.86 \pm 0.35$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig1_esol_multiverse.png}
+\caption{ESOL empirical coverage across the 8 curation variants, 20 seeds each. Red line is nominal $0.90$.}
+\label{fig:esol}
+\end{figure}
+
+\subsection{BBBP: marginal hides class-conditional collapse}
+
+Table~\ref{tab:bbbp} and Figure~\ref{fig:bbbp} report BBBP. Marginal coverage appears healthy ($0.869$--$0.892$), but this aggregate is misleading. The dataset is 76\% positive; splitting the coverage by class reveals that positives are covered $97.8$--$98.3\%$ of the time and negatives $32.7$--$46.1\%$. Average set size is $1.01$--$1.03$: prediction sets are almost always singletons, so the method is confidently wrong for a large fraction of the minority class.
+
+The curation effect is much larger here than on ESOL. Standardization (or salt stripping alone) lifts negative-class coverage from $0.330$ to $0.437$--$0.461$, a gain of up to 13 points. Adding deduplication after standardization reverses most of the gain: \texttt{std}$\to$\texttt{std+dedup} drops negative coverage from $0.437$ to $0.327$, even though only four negative test molecules are removed.
+
+\begin{table}[h]
+\centering
+\caption{BBBP classification ($n=2050$, 20 seeds, nominal $0.90$). Marginal coverage is carried by the 76\% positive class.}
+\label{tab:bbbp}
+\begin{tabular}{lrrrrr}
+\toprule
+Variant & $n$ & $n_{\text{test}}$ & Marginal & Pos & Neg \\
+\midrule
+raw             & 2050 & 410 & $0.872 \pm 0.012$ & 0.982 & 0.330 \\
+strip           & 2039 & 408 & $0.890 \pm 0.009$ & 0.982 & 0.458 \\
+std             & 2039 & 408 & $0.887 \pm 0.009$ & 0.982 & 0.437 \\
+strip+std       & 2039 & 408 & $0.892 \pm 0.007$ & 0.983 & 0.461 \\
+dedup           & 2050 & 410 & $0.872 \pm 0.012$ & 0.982 & 0.330 \\
+std+dedup       & 1975 & 395 & $0.869 \pm 0.009$ & 0.980 & 0.327 \\
+strip+dedup     & 1972 & 394 & $0.871 \pm 0.011$ & 0.979 & 0.333 \\
+strip+std+dedup & 1972 & 394 & $0.871 \pm 0.011$ & 0.978 & 0.340 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig2_bbbp_multiverse.png}
+\caption{BBBP coverage by class across the 8 curation variants. The marginal bar looks healthy; the negative-class bars do not.}
+\label{fig:bbbp}
+\end{figure}
+
+\subsection{Data-quality findings}
+
+Standardization on BBBP creates 124 duplicate rows across 60 SMILES groups, skewed heavily positive (107 pos / 17 neg). Across 10 groups (20 rows), the same standardized SMILES appears with conflicting labels---both ``active'' and ``inactive''. Conformal calibration assumes consistent labels; BBBP quietly violates this. On ESOL, \texttt{strip\_salts} changes zero rows (the dataset is salt-free) but \texttt{standardize} changes 625 SMILES and creates 11 duplicates.
+
+\section{Discussion}
+
+Three takeaways. First, on regression the dominant failure is scaffold shift, not curation---a 12--13 point shortfall survives every curation choice. Second, on imbalanced classification the marginal coverage number is not safe to report alone: it can look acceptable while the minority class is badly under-covered. Third, curation choices interact: standardization helps, but deduplicating after standardization undoes most of the help.
+
+\paragraph{Limitations.} We do not report bootstrap confidence intervals on test-set coverage; the seed-based standard deviations reflect calibration-split variation only. Experiments use a single model family (Random Forest on ECFP4). We do not implement class-conditional or Mondrian conformal variants, which might recover minority-class coverage.
+
+\section{Conclusion}
+
+We presented a full-factorial curation multiverse audit of split conformal prediction under scaffold shift on ESOL and BBBP. Coverage under nominal $0.90$ is $0.77$--$0.79$ on ESOL and $0.87$--$0.89$ marginally on BBBP, with minority-class coverage as low as $0.33$. Curation choices move coverage by up to 13 points and can reverse sign under a second curation step. All results, code, and an audit CLI are released as \texttt{curationverse}.
+
+\section*{Reproducibility}
+
+All experiments are reproducible from a single repository using \texttt{uv sync --extra dev}. Results tables and figures are generated directly from Parquet files by scripts in \texttt{experiments/}. The audit CLI is available as \texttt{uv run curationverse audit <file.csv>}.
+
+\begin{thebibliography}{9}
+\bibitem{vovk2005algorithmic}
+V.~Vovk, A.~Gammerman, and G.~Shafer.
+\newblock \emph{Algorithmic Learning in a Random World}.
+\newblock Springer, 2005.
+
+\bibitem{angelopoulos2023gentle}
+A.~N.~Angelopoulos and S.~Bates.
+\newblock A gentle introduction to conformal prediction and distribution-free uncertainty quantification.
+\newblock \emph{Foundations and Trends in Machine Learning}, 16(4):494--591, 2023.
+
+\bibitem{papadopoulos2002inductive}
+H.~Papadopoulos, K.~Proedrou, V.~Vovk, and A.~Gammerman.
+\newblock Inductive confidence machines for regression.
+\newblock In \emph{ECML}, 2002.
+
+\bibitem{sadinle2019least}
+M.~Sadinle, J.~Lei, and L.~Wasserman.
+\newblock Least ambiguous set-valued classifiers with bounded error levels.
+\newblock \emph{JASA}, 114(525):223--234, 2019.
+
+\bibitem{wu2018moleculenet}
+Z.~Wu, B.~Ramsundar, E.~N.~Feinberg, J.~Gomes, C.~Geniesse, A.~S.~Pappu, K.~Leswing, and V.~Pande.
+\newblock {MoleculeNet}: a benchmark for molecular machine learning.
+\newblock \emph{Chemical Science}, 9(2):513--530, 2018.
+
+\bibitem{bemis1996properties}
+G.~W.~Bemis and M.~A.~Murcko.
+\newblock The properties of known drugs. 1. Molecular frameworks.
+\newblock \emph{Journal of Medicinal Chemistry}, 39(15):2887--2893, 1996.
+
+\bibitem{delaney2004esol}
+J.~S.~Delaney.
+\newblock {ESOL}: estimating aqueous solubility directly from molecular structure.
+\newblock \emph{Journal of Chemical Information and Computer Sciences}, 44(3):1000--1005, 2004.
+
+\bibitem{martins2012bayesian}
+I.~F.~Martins, A.~L.~Teixeira, L.~Pinheiro, and A.~O.~Falcao.
+\newblock A {Bayesian} approach to in silico blood-brain barrier penetration modeling.
+\newblock \emph{Journal of Chemical Information and Modeling}, 52(6):1686--1697, 2012.
+\end{thebibliography}
+
+\end{document}
