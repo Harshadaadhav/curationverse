@@ -38,7 +38,9 @@ This paper asks two questions:
 \paragraph{Curation as a treatment variable.} Data curation steps---salt stripping, standardization, deduplication---are documented in cheminformatics toolkits such as RDKit. Their effect on model ranking has been studied, but their effect on conformal coverage has not, to our knowledge, been systematically measured.
 
 \section{Methods}
+\subsection{Datasets}
 
+We use two MoleculeNet benchmarks: ESOL~\cite{delaney2004esol}, a regression dataset of 1128 molecules with measured aqueous solubility, and BBBP~\cite{martins2012bayesian}, a binary classification dataset of 2050 molecules labeled for blood--brain barrier penetration (76\% positive).
 \subsection{Curation multiverse}
 
 We define three curation operations: $s$ (salt stripping via RDKit's \texttt{SaltRemover}), $t$ (standardization via RDKit's \texttt{Normalizer}), and $d$ (deduplication on the canonical SMILES string, majority-vote aggregation for classification and mean aggregation for regression). All $2^3 = 8$ combinations form the multiverse.
