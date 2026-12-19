@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use curationverse, please cite this repository."
+title: "curationverse: conformal coverage audit across molecular curation pipelines"
+type: software
+authors:
+  - given-names: "Harshadaadhav"
+version: 0.1.0
+date-released: 2026-12-19
+license: MIT
+repository-code: "https://github.com/<your-username>/curationverse"
+keywords:
+  - conformal prediction
+  - scaffold split
+  - molecular property prediction
+  - data curation
+  - reproducibility
