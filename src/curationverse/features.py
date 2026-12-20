@@ -13,6 +13,9 @@ def ecfp4_matrix(smiles_list, radius: int = 2, n_bits: int = 2048) -> np.ndarray
     rows = []
     for smi in smiles_list:
         mol = Chem.MolFromSmiles(smi) if isinstance(smi, str) else None
+        if mol is not None:
+            canon = Chem.MolToSmiles(mol, canonical=True)
+            mol = Chem.MolFromSmiles(canon)
         arr = np.zeros(n_bits, dtype=np.float32)
         if mol is not None:
             fp = gen.GetFingerprint(mol)

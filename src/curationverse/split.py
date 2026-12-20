@@ -9,12 +9,18 @@ from rdkit.Chem.Scaffolds import MurckoScaffold
 
 def get_scaffold(smiles: str) -> str:
     """Return Bemis-Murcko scaffold SMILES, or the molecule itself if acyclic."""
+    if not isinstance(smiles, str):
+        return ""
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
         return smiles
+    canon = Chem.MolToSmiles(mol, canonical=True)
+    mol = Chem.MolFromSmiles(canon)
+    if mol is None:
+        return canon
     scaffold = MurckoScaffold.GetScaffoldForMol(mol)
     if scaffold is None or scaffold.GetNumAtoms() == 0:
-        return smiles
+        return canon
     return Chem.MolToSmiles(scaffold, canonical=True)
 
 

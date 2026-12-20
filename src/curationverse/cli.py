@@ -11,6 +11,7 @@ from curationverse.conformal import conformal_quantile
 from curationverse.curate import deduplicate, standardize, strip_salts
 from curationverse.features import ecfp4_matrix
 from curationverse.split import scaffold_overlap, scaffold_split
+from curationverse.stable import stable_key
 
 
 def _variants(task: str) -> dict:
@@ -23,7 +24,7 @@ def _variants(task: str) -> dict:
 
 
 def _run_variant(data, task, n_seeds, alpha, test_size, calib_frac):
-    data = data.sort_values("smiles").reset_index(drop=True)
+    data = data.assign(_stable_key=[stable_key(s) for s in data["smiles"]]).sort_values("_stable_key", kind="mergesort").drop(columns="_stable_key").reset_index(drop=True)
     train, test = scaffold_split(data, test_size=test_size)
     overlap = scaffold_overlap(train, test)
 
