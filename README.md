@@ -49,6 +49,17 @@ Scaffold split, 20 seeds, nominal 0.90. Prediction sets are almost always single
 **Takeaway:** every pos-neg gap CI excludes 0; marginal coverage looks near-nominal while the negative class is broken.
 
 
+## Mondrian (class-conditional) remedy (BBBP raw variant)
+
+| method | split | marginal | positive | negative [95% CI] | avg set size |
+|---|---|---:|---:|---:|---:|
+| LAC | scaffold | 0.877 | 0.982 | 0.359 [0.262, 0.465] | 1.025 |
+| LAC | random | 0.894 | 0.980 | 0.593 [0.505, 0.680] | 1.036 |
+| Mondrian | scaffold | 0.854 | 0.874 | 0.757 [0.671, 0.841] | 1.305 |
+| Mondrian | random | 0.911 | 0.915 | 0.895 [0.837, 0.942] | 1.224 |
+
+Class-conditional calibration restores negative coverage to ~0.90 on the random split but only 0.757 under scaffold shift; the residual (~0.14) is the shift-driven part. Cost: average set size rises from 1.036 to 1.224 (random) and 1.025 to 1.305 (scaffold).
+
 ## Paired curation differences (negative result)
 
 Aligned on shared molecules; 95% hierarchical bootstrap CI over seeds and shared molecules.
@@ -80,6 +91,8 @@ uv run python -m curationverse.multiverse_classification   # BBBP grid, 20 seeds
 uv run python experiments/bootstrap_hier.py                # hierarchical bootstrap + paired diffs
 uv run python experiments/gap_ci.py                        # pos-neg gap CIs
 uv run python experiments/random_split_baseline.py         # random-split control
+uv run python experiments/random_split_repeated.py        # 10 random splits x 10 seeds
+uv run python experiments/mondrian.py                      # class-conditional remedy (BBBP)
 uv run python experiments/make_fig1.py
 uv run python experiments/make_fig2.py
 uv run pytest -q
