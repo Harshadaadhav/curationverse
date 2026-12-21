@@ -35,8 +35,8 @@ def main() -> None:
     ax.set_ylabel("empirical coverage")
     ax.set_ylim(0, 1.05)
     ax.set_title(
-        "BBBP: marginal conformal coverage hides class-conditional failure\n"
-        "(20 seeds per variant; error bars = 1 SD across calibration splits)"
+        "BBBP: marginal coverage hides class-conditional collapse\n"
+        "(20 seeds; error bars = 1 SD; class gap significant for all variants)"
     )
     ax.legend(loc="lower right", fontsize=8, ncol=2)
 

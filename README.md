@@ -6,7 +6,7 @@ Findings from the final audit (tie-break ordering, random-split control, hierarc
 
 - **Scaffold shift dominates on ESOL.** All eight curation pipelines deliver 0.773-0.778 coverage against nominal 0.90; the same model on a random split achieves 0.910 [0.875, 0.941] (95% CI), so the shortfall is attributable to scaffold shift. Hierarchical 95% CIs exclude 0.90 for every pipeline.
 - **Aggregate coverage hides class-conditional collapse on BBBP.** Marginal coverage is 0.869-0.885; positive-class 0.978-0.982; negative-class 0.323-0.425; positive-minus-negative gap 0.556-0.656 (all 95% CIs exclude 0). On a random split the negative class reaches 0.593 [0.505, 0.680] while the marginal is 0.894: imbalance drives the collapse; scaffold shift compounds it.
-- **No curation effect is detectable after paired comparisons.** All paired hierarchical CIs include zero (equivalence margins <= 0.058 on BBBP shared negatives, <= 0.011 on ESOL). The earlier apparent effect (strip improves negatives from 0.359 to 0.417 unpaired) is test-set composition: on the 61 shared negatives the difference is +0.025 [-0.000, 0.058] (sign reverses).
+- **No curation effect is detectable after paired comparisons.** All paired hierarchical CIs include zero (equivalence margins <= 0.058 on BBBP shared negatives, <= 0.011 on ESOL; differences larger than ~6 points (BBBP) or ~1 point (ESOL) are excluded, smaller differences cannot be excluded). The earlier apparent effect (strip improves negatives from 0.359 to 0.417 unpaired) is test-set composition: on the 61 shared negatives the difference is +0.025 [-0.000, 0.058] (sign reverses).
 - **Ordering artifact:** sorting rows by raw SMILES before splitting creates spurious curation effects; fixed by sorting on (InChIKey, target, SMILES) and canonicalizing before featurization. Permutation-invariance tests confirm row-order invariance.
 
 ## Headline results
@@ -44,7 +44,7 @@ Scaffold split, 20 seeds, nominal 0.90. Prediction sets are almost always single
 | strip+dedup | 1972 | 394 | 0.869 | 0.979 | 0.323 [0.222, 0.432] | 0.656 [0.548, 0.762] | 1.007 |
 | strip+std+dedup | 1972 | 394 | 0.869 | 0.978 | 0.325 [0.223, 0.431] | 0.653 [0.539, 0.759] | 1.008 |
 
-**Random-split control:** marginal 0.894 [0.867, 0.917], positive 0.980, negative 0.593 [0.505, 0.680] (n_neg=92), avg set size 1.036. The class-conditional collapse therefore appears even without scaffold shift; scaffold shift compounds it (negative 0.593 -> 0.323-0.425).
+**Random-split control:** marginal 0.894 [0.867, 0.917], positive 0.980, negative 0.593 [0.505, 0.680] (n_neg=92), avg set size 1.036. The class-conditional collapse therefore appears even without scaffold shift; scaffold shift compounds it (negative 0.593 -> 0.323-0.425). The control uses the same model, calibration fraction, seeds, and hierarchical bootstrap; its test set has 92 negatives (vs 66-71 under scaffold split), so comparisons are across different test sets, not paired.
 
 **Takeaway:** every pos-neg gap CI excludes 0; marginal coverage looks near-nominal while the negative class is broken.
 

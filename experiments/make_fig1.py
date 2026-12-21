@@ -27,8 +27,8 @@ def main() -> None:
     ax.set_xlabel("Empirical coverage on scaffold-shifted test set")
     ax.set_xlim(0.60, 1.0)
     ax.set_title(
-        "ESOL: conformal coverage collapses under scaffold shift\n"
-        "(8 curation variants, 20 seeds each; error bars = 1 SD)"
+        "ESOL: all curation variants under-cover under scaffold shift\n"
+        "(curation differences not significant; 20 seeds; error bars = 1 SD)"
     )
     ax.legend(loc="lower right")
 
