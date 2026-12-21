@@ -33,7 +33,7 @@ def evaluate_variant(
     test_size: float = 0.2,
     calib_frac: float = 0.2,
 ) -> dict:
-    data = df.assign(_stable_key=[stable_key(s) for s in df["smiles"]]).sort_values("_stable_key", kind="mergesort").drop(columns="_stable_key").reset_index(drop=True)
+    data = df.assign(_stable_key=[stable_key(s) for s in df["smiles"]]).sort_values(["_stable_key", "target", "smiles"], kind="mergesort").drop(columns="_stable_key").reset_index(drop=True)
     train, test = scaffold_split(data, test_size=test_size)
     overlap = scaffold_overlap(train, test)
 

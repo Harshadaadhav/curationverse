@@ -14,7 +14,7 @@
 \maketitle
 
 \begin{abstract}
-Split conformal prediction gives coverage guarantees under exchangeability, an assumption violated by scaffold-based splits in molecular property prediction. We audit whether data-curation choices (salt stripping, standardization, deduplication) affect conformal reliability under scaffold shift, and whether aggregate coverage conceals class-specific failures. Across all eight curation pipelines on ESOL (regression, $n=1128$) empirical coverage is $0.772$--$0.781$ against a nominal $0.90$; the 95\% bootstrap CI excludes $0.90$ for every pipeline. On BBBP (classification, $n=2050$, 76\% positive), marginal coverage is $0.869$--$0.885$, but positive-class coverage is $0.978$--$0.982$ and negative-class coverage is $0.323$--$0.427$; the positive--negative gap ($0.554$--$0.656$) is significant for every pipeline. After removing an ordering artifact caused by sorting on canonical SMILES, no curation difference is statistically detectable at this sample size (all pairwise bootstrap CIs include zero). Aggregate coverage is therefore an insufficient diagnostic under scaffold shift and class imbalance; class-conditional coverage and test-set uncertainty estimates should be reported.
+Split conformal prediction gives coverage guarantees under exchangeability, an assumption violated by scaffold-based splits in molecular property prediction. We audit whether data-curation choices (salt stripping, standardization, deduplication) affect conformal reliability under scaffold shift, and whether aggregate coverage conceals class-specific failures. Across all eight curation pipelines on ESOL (regression, $n=1128$) empirical coverage is $0.773$--$0.778$ against a nominal $0.90$; the 95\% hierarchical bootstrap CI excludes $0.90$ for every pipeline, while the same model on a random split achieves $0.910$ [$0.875$, $0.941$], attributing the shortfall to scaffold shift. On BBBP (classification, $n=2050$, 76\% positive), marginal coverage is $0.869$--$0.885$, but positive-class coverage is $0.978$--$0.982$ and negative-class coverage is $0.323$--$0.425$; the positive--negative gap ($0.556$--$0.656$) excludes zero for every pipeline. The class-conditional collapse is not purely a shift effect: on a random split the negative class reaches $0.593$ [$0.505$, $0.680$] while the marginal is $0.894$, so imbalance drives the collapse and scaffold shift compounds it. After correcting an ordering artifact (sorting by canonical SMILES) and using paired hierarchical bootstrap comparisons on shared molecules, no curation difference is detectable: every paired negative-class CI includes zero, with equivalence margins at most $0.058$. Aggregate coverage is an insufficient diagnostic; class-conditional coverage and paired uncertainty estimates should be reported.
 \end{abstract}
 
 \section{Introduction}
@@ -29,7 +29,7 @@ This paper asks two questions:
 \item Can aggregate coverage conceal failures in particular molecular classes?
 \end{enumerate}
 
-We run a full-factorial audit of eight curation pipelines on ESOL and BBBP, with scaffold splits, 20 calibration seeds, and 95\% bootstrap confidence intervals over test molecules. Our contributions are: (i) a negative result on curation, obtained after identifying and removing an ordering artifact in the split; (ii) a strong class-conditional collapse on BBBP, where the marginal number hides minority-class coverage as low as $0.32$; and (iii) an open-source tool, \texttt{curationverse}, with a command-line audit interface.
+We answer them with a full-factorial audit of eight curation pipelines on ESOL and BBBP, a random-split control for each dataset, 20 calibration seeds, hierarchical bootstrap confidence intervals (resampling seeds and molecules), and paired comparisons aligned on shared molecules. Our contributions are: (i) a negative result on curation, obtained after identifying and removing an ordering artifact in the split and switching to paired comparisons; (ii) a class-conditional collapse on BBBP, where the marginal number hides minority-class coverage as low as $0.32$, and a random-split control showing that this collapse is imbalance-driven and compounded by scaffold shift; and (iii) an open-source tool, \texttt{curationverse}, with a command-line audit interface and permutation-invariance tests.
 
 \section{Related Work}
 
@@ -51,7 +51,7 @@ We define three curation operations: $s$ (salt stripping via RDKit's \texttt{Sal
 
 \subsection{Scaffold split and stable ordering}
 
-For each variant we compute the Bemis--Murcko scaffold of every SMILES, group by scaffold, and greedily place the largest groups into training until 80\% of the data is used. The remainder forms the test set. This guarantees zero scaffold overlap; we verify this numerically for every variant. To compare curation variants fairly, molecules are sorted by InChIKey (falling back to SMILES) and canonicalized before scaffold and fingerprint computation. This removes a spurious effect in which canonical SMILES rewriting changes row order and therefore the calibration fold; we return to this in Section~\ref{sec:artifact}.
+For each variant we compute the Bemis--Murcko scaffold of every SMILES, group by scaffold, and greedily place the largest groups into training until 80\% of the data is used. The remainder forms the test set. This guarantees zero scaffold overlap; we verify this numerically for every variant. To compare curation variants fairly, molecules are sorted by InChIKey with deterministic tie-breaks (target, SMILES) and canonicalized before scaffold and fingerprint computation. This removes a spurious effect in which canonical SMILES rewriting changes row order and therefore the calibration fold; we return to this in Section~\ref{sec:artifact}. The permutation-invariance tests in our test suite confirm that shuffling input rows leaves results unchanged.
 
 \subsection{Split conformal prediction}
 
@@ -59,9 +59,13 @@ Regression uses interval-valued prediction: $\hat{q}$ is the $\lceil (n+1)(1-\al
 
 Within each variant we randomly hold out 20\% of the training set as calibration, fit a Random Forest on the remaining 80\%, and evaluate on the scaffold-shifted test set. We repeat across 20 seeds.
 
-\subsection{Bootstrap uncertainty}
+\subsection{Hierarchical bootstrap and paired comparisons}
 
-For each variant we record a per-molecule coverage indicator on the test set for each of the 20 calibration seeds. We compute 95\% bootstrap confidence intervals by resampling test molecules with replacement ($B=1000$) and averaging coverage across seeds. The bootstrap resamples test molecules within each of the 20 calibration seeds; seed-level variation is reported separately as SD across seeds and is smaller than test-set sampling variation. For differences between variants we bootstrap the two variants independently, because curation changes the test-set composition (deduplication removes molecules). Positive-class and negative-class coverage on BBBP are bootstrapped separately.
+For each variant we record a per-molecule coverage indicator on the test set for each of the 20 calibration seeds. We compute 95\% hierarchical bootstrap confidence intervals by resampling both seeds and test molecules with replacement ($B=1000$). For differences between variants we align on shared molecules (paired comparison) and resample seeds and shared molecules, because curation changes the test-set composition (deduplication removes molecules). We report the equivalence margin (maximum absolute CI bound) alongside each paired difference. Positive-class and negative-class coverage on BBBP are bootstrapped separately.
+
+\subsection{Random-split control}
+
+To attribute coverage shortfalls to scaffold shift, we run the same model and conformal procedure on a random 80/20 split (fixed seed) for each dataset, with 20 calibration seeds and the same hierarchical bootstrap.
 
 \subsection{Metrics}
 
@@ -71,25 +75,27 @@ Regression: empirical coverage and interval width. Classification: marginal cove
 
 \subsection{ESOL: scaffold shift dominates, curation has no detectable effect}
 
-Table~\ref{tab:esol} and Figure~\ref{fig:esol} report ESOL. All eight variants deliver $0.772$--$0.781$ coverage against nominal $0.90$; for every variant the entire 95\% CI lies below $0.90$ (largest upper bound $0.830$). Curation differences are not statistically detectable. \texttt{raw} and \texttt{strip} are identical ($0.776$) because ESOL is salt-free and salt stripping only canonicalizes SMILES. The difference \texttt{raw}$-$\texttt{std} is $-0.005$ [$-0.073$, $0.062$]. Standardization widens intervals slightly ($3.74 \to 3.78$) and changes coverage by $0.005$, within noise; standardization alters the RDKit graph for 4 of 1128 molecules without changing the InChIKey.
+Table~\ref{tab:esol} and Figure~\ref{fig:esol} report ESOL. All eight variants deliver $0.773$--$0.778$ coverage against nominal $0.90$; for every variant the entire 95\% CI lies below $0.90$ (largest upper bound $0.828$). Curation differences are not statistically detectable. \texttt{raw} and \texttt{strip} are identical ($0.773$) because ESOL is salt-free and salt stripping only canonicalizes SMILES. The paired difference \texttt{raw}$-$\texttt{std} is $-0.005$ [$-0.011$, $0.000$] on 226 shared molecules. Standardization widens intervals slightly ($3.74 \to 3.77$) and changes coverage by $0.005$, within noise; standardization alters the RDKit graph for 4 of 1128 molecules without changing the InChIKey. On a random split the same model reaches $0.910$ [$0.875$, $0.941$], confirming that the shortfall is caused by scaffold shift. Because ESOL is salt-free, the spread among its eight variants ($\le 0.005$) is a direct estimate of the noise floor of the comparison procedure.
 
 \begin{table}[h]
 \centering
-\caption{ESOL regression (log solubility, $n=1128$; 20 calibration seeds; brackets: 95\% bootstrap CI over test molecules, $B=1000$; nominal $0.90$).}
+\caption{ESOL regression (log solubility, $n=1128$; 20 calibration seeds; brackets: 95\% hierarchical bootstrap CI over seeds and test molecules, $B=1000$; nominal $0.90$). The last row is the random-split control for the raw pipeline.}
 \label{tab:esol}
 \small
 \begin{tabular}{lrrrr}
 \toprule
 Variant & $n$ & $n_{\text{test}}$ & Coverage [95\% CI] & Width \\
 \midrule
-raw             & 1128 & 226 & 0.776 [0.719, 0.825] & 3.74 \\
-strip           & 1128 & 226 & 0.776 [0.719, 0.825] & 3.74 \\
-std             & 1128 & 226 & 0.781 [0.725, 0.830] & 3.78 \\
-strip+std       & 1128 & 226 & 0.781 [0.725, 0.830] & 3.78 \\
-dedup           & 1128 & 226 & 0.772 [0.716, 0.822] & 3.72 \\
+raw             & 1128 & 226 & 0.773 [0.719, 0.822] & 3.74 \\
+strip           & 1128 & 226 & 0.773 [0.719, 0.822] & 3.74 \\
+std             & 1128 & 226 & 0.778 [0.724, 0.828] & 3.77 \\
+strip+std       & 1128 & 226 & 0.778 [0.724, 0.828] & 3.77 \\
+dedup           & 1128 & 226 & 0.773 [0.719, 0.822] & 3.74 \\
 std+dedup       & 1117 & 223 & 0.775 [0.726, 0.824] & 3.74 \\
-strip+dedup     & 1117 & 223 & 0.778 [0.730, 0.826] & 3.75 \\
+strip+dedup     & 1117 & 223 & 0.778 [0.729, 0.827] & 3.75 \\
 strip+std+dedup & 1117 & 223 & 0.775 [0.726, 0.824] & 3.74 \\
+\midrule
+random split (raw) & 1128 & 226 & 0.910 [0.875, 0.941] & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -103,13 +109,13 @@ strip+std+dedup & 1117 & 223 & 0.775 [0.726, 0.824] & 3.74 \\
 
 \subsection{BBBP: aggregate coverage hides class-conditional collapse}
 
-Table~\ref{tab:bbbp} and Figure~\ref{fig:bbbp} report BBBP. Marginal coverage is $0.869$--$0.885$ across variants. This aggregate is misleading: positive-class coverage is $0.978$--$0.982$, while negative-class coverage is $0.323$--$0.427$; for every variant the upper end of the negative-class 95\% CI is at most $0.533$, far below the nominal $0.90$. The positive--negative gap is $0.554$--$0.656$, and its 95\% CI excludes zero for all eight pipelines. Average set size is $1.006$--$1.031$: prediction sets are almost always singletons, so the method is confidently wrong for a large fraction of the minority class.
+Table~\ref{tab:bbbp} and Figure~\ref{fig:bbbp} report BBBP. Marginal coverage is $0.869$--$0.885$ across variants. This aggregate is misleading: positive-class coverage is $0.978$--$0.982$, while negative-class coverage is $0.323$--$0.425$; for every variant the upper end of the negative-class 95\% CI is at most $0.533$, far below the nominal $0.90$. The positive--negative gap is $0.556$--$0.656$, and its 95\% CI excludes zero for all eight pipelines. Average set size is $1.005$--$1.031$: prediction sets are almost always singletons, so the method is confidently wrong for a large fraction of the minority class.
 
-Curation differences are not statistically significant: negative-class \texttt{raw}$-$\texttt{strip} is $-0.060$ [$-0.212$, $0.096$]; \texttt{raw}$-$\texttt{std} is $-0.072$ [$-0.216$, $0.075$]; \texttt{std}$-$\texttt{std+dedup} is $+0.094$ [$-0.055$, $0.237$]; \texttt{strip}$-$\texttt{strip+dedup} is $+0.092$ [$-0.071$, $0.237$]. The negative test set is 66--71 molecules, so these CIs are wide.
+On a random split the same model reaches marginal $0.894$ [$0.867$, $0.917$], positive $0.980$, and negative $0.593$ [$0.505$, $0.680$] ($n_{\text{neg}}=92$), with average set size $1.036$. The class-conditional collapse therefore appears without scaffold shift; scaffold shift compounds it (negative coverage drops from $0.593$ to $0.323$--$0.425$).
 
 \begin{table}[h]
 \centering
-\caption{BBBP classification ($n=2050$; 20 seeds; nominal $0.90$). Negative and gap columns include 95\% bootstrap CIs. Marginal coverage is carried by the 76\% positive class.}
+\caption{BBBP classification ($n=2050$; 20 seeds; nominal $0.90$). Negative and gap columns include 95\% hierarchical bootstrap CIs; marginal and positive are point means (hierarchical marginal CIs range from $0.834$ to $0.914$). Marginal coverage is carried by the 76\% positive class.}
 \label{tab:bbbp}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -117,14 +123,14 @@ Curation differences are not statistically significant: negative-class \texttt{r
 \toprule
 Variant & $n$ & $n_{\text{test}}$ & Marginal & Pos & Neg [95\% CI] & Pos$-$Neg [95\% CI] & Size \\
 \midrule
-raw             & 2050 & 410 & 0.876 & 0.982 & 0.355 [0.251, 0.452] & 0.627 [0.516, 0.735] & 1.024 \\
-strip           & 2039 & 408 & 0.881 & 0.979 & 0.415 [0.311, 0.520] & 0.564 [0.451, 0.673] & 1.006 \\
-std             & 2039 & 408 & 0.885 & 0.982 & 0.427 [0.325, 0.533] & 0.554 [0.455, 0.668] & 1.031 \\
-strip+std       & 2039 & 408 & 0.881 & 0.979 & 0.414 [0.309, 0.520] & 0.565 [0.455, 0.674] & 1.006 \\
-dedup           & 2050 & 410 & 0.876 & 0.982 & 0.355 [0.249, 0.453] & 0.627 [0.516, 0.734] & 1.025 \\
-std+dedup       & 1975 & 395 & 0.869 & 0.978 & 0.334 [0.232, 0.445] & 0.645 [0.527, 0.754] & 1.010 \\
-strip+dedup     & 1972 & 394 & 0.869 & 0.979 & 0.323 [0.226, 0.431] & 0.656 [0.540, 0.753] & 1.007 \\
-strip+std+dedup & 1972 & 394 & 0.869 & 0.978 & 0.325 [0.227, 0.436] & 0.653 [0.535, 0.753] & 1.008 \\
+raw             & 2050 & 410 & 0.877 & 0.982 & 0.359 [0.262, 0.465] & 0.622 [0.509, 0.734] & 1.025 \\
+strip           & 2039 & 408 & 0.881 & 0.978 & 0.417 [0.304, 0.532] & 0.561 [0.452, 0.670] & 1.006 \\
+std             & 2039 & 408 & 0.885 & 0.981 & 0.425 [0.324, 0.529] & 0.556 [0.449, 0.664] & 1.031 \\
+strip+std       & 2039 & 408 & 0.881 & 0.979 & 0.419 [0.306, 0.533] & 0.560 [0.451, 0.670] & 1.005 \\
+dedup           & 2050 & 410 & 0.877 & 0.982 & 0.359 [0.262, 0.465] & 0.622 [0.509, 0.734] & 1.025 \\
+std+dedup       & 1975 & 395 & 0.869 & 0.978 & 0.334 [0.231, 0.446] & 0.645 [0.531, 0.753] & 1.010 \\
+strip+dedup     & 1972 & 394 & 0.869 & 0.979 & 0.323 [0.222, 0.432] & 0.656 [0.548, 0.762] & 1.007 \\
+strip+std+dedup & 1972 & 394 & 0.869 & 0.978 & 0.325 [0.223, 0.431] & 0.653 [0.539, 0.759] & 1.008 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -136,10 +142,31 @@ strip+std+dedup & 1972 & 394 & 0.869 & 0.978 & 0.325 [0.227, 0.436] & 0.653 [0.5
 \label{fig:bbbp}
 \end{figure}
 
-\subsection{Curation effect: a negative result and an ordering artifact}
+\subsection{Curation effect: a negative result after paired comparisons}
 \label{sec:artifact}
 
-An earlier version of this analysis reported curation effects of up to 13 points on BBBP negative-class coverage and 1.8 points on ESOL. Those differences disappear after two fixes. First, sorting rows by the raw SMILES string before splitting creates a spurious effect: canonicalization rewrites SMILES without changing chemistry, so variants see different row orders and different calibration folds. We now sort by InChIKey and canonicalize before scaffold and fingerprint computation. Second, we quantify test-set sampling uncertainty by bootstrapping over test molecules. After both fixes, \texttt{raw} and \texttt{strip} are identical on ESOL ($0.776$) and every pairwise curation difference has a 95\% CI containing zero. We report this negative result explicitly: at the current sample size (negative test $n=66$--$71$ on BBBP), moderate curation effects (up to $\sim 15$ points) cannot be ruled out, but we find no evidence for them.
+An earlier version of this analysis reported curation effects of up to 13 points on BBBP negative-class coverage and 1.8 points on ESOL. Those differences disappear after three fixes. First, sorting rows by the raw SMILES string before splitting creates a spurious effect: canonicalization rewrites SMILES without changing chemistry, so variants see different row orders and different calibration folds. We now sort by (InChIKey, target, SMILES) and canonicalize before scaffold and fingerprint computation. Second, we quantify test-set sampling uncertainty with a hierarchical bootstrap that resamples both seeds and molecules. Third, because curation changes test-set composition, we compare variants on shared molecules only (paired comparisons). After these fixes, \texttt{raw} and \texttt{strip} are identical on ESOL ($0.773$) and every paired curation difference has a 95\% CI containing zero (Table~\ref{tab:paired}). The largest equivalence margin is $0.058$ on BBBP shared negatives and $0.011$ on ESOL.
+
+The unpaired comparison of BBBP negative coverage (raw $0.359$ vs.\ strip $0.417$, a $5.8$-point gap) is test-set composition rather than chemistry: raw has $69$ negatives, strip has $71$, and they share $61$; raw has $8$ negatives not in strip's test set and strip has $10$ not in raw's. On the $61$ shared negatives the paired difference is $+0.025$ [$-0.000$, $0.058$] (raw minus strip), reversing the sign. We report this negative result explicitly: a difference larger than $0.058$ on BBBP shared negatives (or $0.011$ on ESOL) would have been detected.
+
+\begin{table}[h]
+\centering
+\caption{Paired hierarchical differences (aligned on shared molecules; 95\% bootstrap CI over seeds and shared molecules). All CIs include zero; the equivalence margin is the maximum absolute CI bound.}
+\label{tab:paired}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Comparison & Diff [95\% CI] & $n$ paired & Equiv.\ margin \\
+\midrule
+ESOL raw $-$ strip & $+0.000$ [$+0.000$, $+0.000$] & 226 & 0.000 \\
+ESOL raw $-$ std & $-0.005$ [$-0.011$, $+0.000$] & 226 & 0.011 \\
+BBBP neg raw $-$ strip & $+0.025$ [$-0.000$, $+0.058$] & 61 & 0.058 \\
+BBBP neg raw $-$ std & $+0.002$ [$-0.034$, $+0.036$] & 64 & 0.036 \\
+BBBP neg std $-$ (std+dedup) & $-0.002$ [$-0.043$, $+0.038$] & 60 & 0.043 \\
+BBBP neg strip $-$ (strip+dedup) & $-0.013$ [$-0.050$, $+0.024$] & 59 & 0.050 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Data-quality findings}
 
@@ -147,19 +174,19 @@ Standardization on BBBP creates 124 duplicate rows across 60 SMILES groups, skew
 
 \section{Discussion}
 
-Three takeaways. First, the dominant failure is scaffold shift: on ESOL every curation pipeline is 12--13 points below nominal, and the 95\% CI excludes $0.90$ for all of them. Second, aggregate coverage is not a sufficient diagnostic: on BBBP the marginal number ($0.869$--$0.885$) looks near-nominal while the minority class is covered $0.32$--$0.43$ of the time and the class gap is significant for every pipeline. Third, curation choices in our three-axis grid do not produce a statistically detectable effect on coverage at this sample size; the previously apparent effect was an ordering artifact and sampling noise. This negative result is useful: for these datasets and this model class, the expensive question is the split and the class balance, not the preprocessing.
+Three takeaways. First, scaffold shift is the dominant failure on ESOL: every curation pipeline is $12$--$13$ points below nominal, the 95\% CI excludes $0.90$ for all of them, and the random-split control reaches $0.910$ [$0.875$, $0.941$]. Second, aggregate coverage is not a sufficient diagnostic: on BBBP the marginal number ($0.869$--$0.885$) looks near-nominal while the minority class is covered $0.32$--$0.43$ of the time and the class gap is significant for every pipeline; the random-split control ($0.593$ negative coverage) shows this is imbalance-driven and compounded by scaffold shift. Third, curation choices in our three-axis grid do not produce a statistically detectable effect on coverage at this sample size: the previously apparent effect was an ordering artifact and test-set composition, and paired comparisons bound any remaining difference to at most $0.058$ (BBBP) and $0.011$ (ESOL).
 
-We recommend reporting class-conditional coverage and bootstrap CIs alongside marginal coverage, and sorting molecules by a stable identifier when comparing curation variants.
+We recommend reporting class-conditional coverage and paired/hierarchical CIs alongside marginal coverage, sorting molecules by a stable identifier when comparing curation variants, and using a random-split control when attributing coverage loss to distribution shift.
 
-\paragraph{Limitations.} Experiments use a single model family (Random Forest on ECFP4), one calibration fraction (20\%), and three curation axes. Negative-class test sets are 66--71 molecules, so CIs on minority-class differences are wide; a larger test set or multiple datasets would be needed to rule out moderate curation effects. We do not implement Mondrian/class-conditional conformal prediction, which is a natural remedy for the class-conditional collapse we observe.
+\paragraph{Limitations.} Experiments use a single model family (Random Forest on ECFP4), one calibration fraction (20\%), and three curation axes on two datasets. Negative-class test sets are 66--71 molecules, and paired comparisons align on 59--64 shared negatives, so equivalence is only established within the margins reported in Table~\ref{tab:paired}. We do not implement Mondrian/class-conditional conformal prediction, which is a natural remedy for the class-conditional collapse we observe; nor do we test a second model family.
 
 \section{Conclusion}
 
-We presented a full-factorial curation multiverse audit of split conformal prediction under scaffold shift on ESOL and BBBP, with bootstrap uncertainty estimates. Coverage under nominal $0.90$ is $0.77$--$0.78$ on ESOL and $0.87$--$0.89$ marginally on BBBP, with minority-class coverage as low as $0.32$. The dominant effect is scaffold shift and class imbalance; curation differences are not statistically detectable at this sample size once an ordering artifact is removed. Aggregate coverage is an insufficient diagnostic; class-conditional coverage should be reported. All results, code, and an audit CLI are released as \texttt{curationverse}.
+We presented a full-factorial curation multiverse audit of split conformal prediction under scaffold shift on ESOL and BBBP, with a random-split control, hierarchical bootstrap uncertainty estimates, and paired comparisons. Coverage under nominal $0.90$ is $0.77$--$0.78$ on ESOL ($0.91$ on a random split) and $0.87$--$0.89$ marginally on BBBP, with minority-class coverage as low as $0.32$. The dominant effect is scaffold shift and class imbalance; curation differences are not statistically detectable at this sample size once an ordering artifact is removed and composition is controlled. Aggregate coverage is an insufficient diagnostic; class-conditional coverage should be reported. All results, code, and an audit CLI are released as \texttt{curationverse}.
 
 \section*{Reproducibility}
 
-All experiments are reproducible from a single repository using \texttt{uv sync --extra dev}. Results tables and figures are generated directly from Parquet files by scripts in \texttt{experiments/}; bootstrap CIs are produced by \texttt{experiments/bootstrap\_cis.py}. The audit CLI is available as \texttt{uv run curationverse audit <file.csv>}.
+All experiments are reproducible from a single repository using \texttt{uv sync --extra dev}. Results tables and figures are generated from Parquet files by scripts in \texttt{experiments/}: \texttt{multiverse.py}, \texttt{multiverse\_classification.py}, \texttt{bootstrap\_hier.py}, \texttt{gap\_ci.py}, \texttt{random\_split\_baseline.py}, \texttt{make\_fig1.py}, \texttt{make\_fig2.py}. Permutation-invariance tests are in \texttt{tests/test\_permutation.py}. The audit CLI is available as \texttt{uv run curationverse audit <file.csv>}.
 
 \begin{thebibliography}{9}
 \bibitem{vovk2005algorithmic}

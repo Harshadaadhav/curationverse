@@ -24,7 +24,7 @@ def _variants(task: str) -> dict:
 
 
 def _run_variant(data, task, n_seeds, alpha, test_size, calib_frac):
-    data = data.assign(_stable_key=[stable_key(s) for s in data["smiles"]]).sort_values("_stable_key", kind="mergesort").drop(columns="_stable_key").reset_index(drop=True)
+    data = data.assign(_stable_key=[stable_key(s) for s in data["smiles"]]).sort_values(["_stable_key", "target", "smiles"], kind="mergesort").drop(columns="_stable_key").reset_index(drop=True)
     train, test = scaffold_split(data, test_size=test_size)
     overlap = scaffold_overlap(train, test)
 

@@ -40,7 +40,7 @@ VARIANTS_CLF = {
 def _sort(df: pd.DataFrame) -> pd.DataFrame:
     return (
         df.assign(_k=[stable_key(s) for s in df["smiles"]])
-        .sort_values("_k", kind="mergesort")
+        .sort_values(["_k", "target", "smiles"], kind="mergesort")
         .drop(columns="_k")
         .reset_index(drop=True)
     )
